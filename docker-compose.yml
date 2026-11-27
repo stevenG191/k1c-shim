@@ -1,0 +1,10 @@
+services:
+  k1c-shim:
+    build: .
+    container_name: k1c-moonraker-shim
+    restart: unless-stopped
+    environment:
+      UPSTREAM: http://192.168.1.11:7125   # the printer
+      LISTEN_PORT: "7125"
+    ports:
+      - "7125:7125"

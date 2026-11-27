@@ -1,0 +1,25 @@
+
+services:
+
+  home_assistant:
+    # these changes are specific to the Raspberry Pi. You will need to
+    # adapt if you are trying to run this container on other platforms
+    volumes:
+      - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
+    devices:
+#      - "/dev/serial1:/dev/ttyAMA0"
+      - "/dev/vcio:/dev/vcio"
+      - "/dev/gpiomem:/dev/gpiomem"
+
+  k1c-shim:
+    # Moonraker compatibility proxy for the Creality K1C (stock firmware)
+    container_name: k1c-shim
+    build:
+      context: ./services/k1c-shim/.
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      UPSTREAM: http://192.168.1.11:7125
+      LISTEN_PORT: "7125"
+    ports:
+      - "7125:7125"
