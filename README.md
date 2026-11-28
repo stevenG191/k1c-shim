@@ -1,3 +1,30 @@
+I cant take credit for this, I got claude to do the work. This allows mainsail
+to connect and communicate to the K1C 2025 model through the browser. 
+
+My Setup:
+-Raspberry pi running IOTstack that manages multiple containers including mainsail
+-k1c-shim added and implemented with docker-compose-override.yml
+-k1c-shim runs in its own container and is pointed at the printer IP address
+-mainsail config points at the raspberry pi IP address (not localhost)
+
+This should be easily possible to implement in other ways outside of docker, but
+this is how I have set it up and thats what Im sharing. 
+
+Please feel free to take, modify, and expand on the software. I dont want to take
+responsibility for maintaining it, thats beyond my expertise. 
+Im sharing it to make it available for more knowledgable people to expand on and
+to be available to everyone. 
+
+All content below was from Claude when I requested a readme file. 
+
+Ignore some items in my docker files as they relate to other services im also 
+running, but the k1c-shim and mainsail may be useful so its easier for me to
+share as it is.
+
+Thanks!
+
+
+
 # Moonraker Compatibility Shim for Creality Stock Firmware
 
 A small proxy that lets **Mainsail** (and other Moonraker clients) connect to a
