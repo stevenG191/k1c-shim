@@ -1,4 +1,3 @@
-
 services:
 
   home_assistant:
@@ -7,10 +6,12 @@ services:
     volumes:
       - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
     devices:
-#      - "/dev/serial1:/dev/ttyAMA0"
+    #  - "/dev/serial1:/dev/ttyAMA0"
       - "/dev/vcio:/dev/vcio"
       - "/dev/gpiomem:/dev/gpiomem"
-
+  zigbee2mqtt:
+    devices:
+      - "/dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_3ab03cb6d4dbed119fefed2d62c613ac-if00-port0:/dev/ttyACM0"
   k1c-shim:
     # Moonraker compatibility proxy for the Creality K1C (stock firmware)
     container_name: k1c-shim
@@ -21,5 +22,14 @@ services:
       TZ: ${TZ:-Etc/UTC}
       UPSTREAM: http://192.168.1.11:7125
       LISTEN_PORT: "7125"
+      WEBCAM_NAME: K1C
     ports:
       - "7125:7125"
+  mainsail:
+    container_name: mainsail
+    image: ghcr.io/mainsail-crew/mainsail:latest
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./volumes/mainsail/config.json:/usr/share/nginx/html/config.json:ro

@@ -1,27 +1,3 @@
-# this bit is written by a human
-
-I cant take credit for this, I got claude to do the work. This allows mainsail
-to connect and communicate to the K1C 2025 model through the browser. 
-
-My Setup:
--Raspberry pi running IOTstack that manages multiple containers including mainsail
--k1c-shim added and implemented with docker-compose-override.yml
--k1c-shim runs in its own container and is pointed at the printer IP address
--mainsail config points at the raspberry pi IP address (not localhost)
-
-This should be easily possible to implement in other ways outside of docker, but
-this is how I have set it up and thats what Im sharing. 
-
-Please feel free to take, modify, and expand on the software. I dont want to take
-responsibility for maintaining it, thats beyond my expertise. 
-Im sharing it to make it available for more knowledgable people to expand on and
-to be available to everyone. 
-
-All content below was from Claude when I requested a readme file. 
-
-Thanks!
-
-
 # Moonraker Compatibility Shim for Creality Stock Firmware
 
 A small proxy that lets **Mainsail** (and other Moonraker clients) connect to a
@@ -66,7 +42,7 @@ user.
    | Method | Shim response |
    |---|---|
    | `server.database.list` | `{"namespaces": ["mainsail", "maintenance"], "backups": []}` |
-   | `server.webcams.list` | `{"webcams": []}` |
+   | `server.webcams.list` | The printer's camera (see [Camera](#camera)) |
    | `server.announcements.list` | `{"entries": [], "feeds": []}` |
 2. **Adds a `moonraker_version` field** to `server.info` replies, because the stock
    firmware leaves it out. Without it, Mainsail keeps warning that Moonraker is out of
@@ -79,6 +55,47 @@ user.
 
 Nothing on the printer is modified. The shim only changes the replies it passes
 back to Mainsail.
+
+## Camera
+
+The printer's camera has no MJPEG stream. It is **WebRTC only**, using
+Creality's own signalling on port `8000`: the browser POSTs a base64-encoded JSON
+SDP offer to `/call/webrtc_local` and gets a base64 answer back. Creality Print
+understands this; Mainsail's WebRTC modes (camera-streamer, go2rtc, MediaMTX,
+Janus) do not.
+
+The shim bridges this:
+
+1. `server.webcams.list` reports one camera of Mainsail's **`iframe`** type,
+   pointing at `http://<shim-host>:7125/webcam`. The URL is built from the address
+   the browser used to reach the shim.
+2. `GET /webcam` serves a small full-frame WebRTC player. It scales the 1920×1080
+   stream to fit, has no scrollbars, and reconnects automatically if the stream
+   drops.
+3. `POST /webcam/call` relays the player's offer to the printer and returns the
+   answer.
+
+Only the handshake goes through the shim. **The video itself flows directly from
+the printer to the browser**, so the shim adds no load or delay.
+
+```
+ Mainsail ──iframe──► shim :7125/webcam ──offer/answer──► printer :8000
+     ▲                                                       │
+     └────────────── WebRTC video (direct) ──────────────────┘
+```
+
+> **STUN:** the printer only completes the connection when the browser uses a
+> STUN server. Without one, the connection stalls before any video arrives. The
+> player uses `stun.l.google.com:19302` by default, the same server Creality's own
+> page uses. Override it with `WEBCAM_STUN` if you prefer another.
+
+You can open `http://<shim-host>:7125/webcam` directly in a browser to check the
+camera without Mainsail.
+
+> **Requires Mainsail v2.17.0 or newer.** The `iframe` webcam type was added in
+> v2.17.0 (January 2026). Older versions show **"Unknown webcam service"**. The
+> shim logs the connecting client's version
+> (`client identified as mainsail v2.x.x`).
 
 ## Requirements
 
@@ -95,6 +112,10 @@ All settings are environment variables:
 | `LISTEN_PORT` | `7125` | Port the shim listens on |
 | `NAMESPACES` | `mainsail,maintenance` | Namespaces reported by `server.database.list` |
 | `FAKE_MOONRAKER_VERSION` | `v0.9.3` | Version added to `server.info` if missing |
+| `WEBCAM` | `1` | `1` to show the camera in Mainsail, `0` to hide it |
+| `WEBCAM_NAME` | `Printer` | Camera name shown in Mainsail |
+| `WEBCAM_SIGNAL_URL` | `http://<printer-host>:8000/call/webrtc_local` | Creality WebRTC signalling endpoint |
+| `WEBCAM_STUN` | `stun:stun.l.google.com:19302` | Comma-separated STUN servers for the camera player |
 
 Find your printer's IP in its network settings or your router. To confirm the
 stock API is available, open `http://<printer-ip>:7125/printer/info` in a browser.
@@ -164,7 +185,12 @@ point at the shim.
 ## Limitations
 
 - **Features the stock firmware lacks stay unavailable:** update manager, power
-  devices, Spoolman, sensors and webcam configuration.
+  devices, Spoolman and sensors.
+- **The camera is fixed in the shim.** Editing it in Mainsail's settings won't
+  save; change it with the `WEBCAM_*` variables instead. There are no snapshots or
+  timelapse, because the printer offers no still-image endpoint.
+- **Camera viewers:** the printer may only allow a few WebRTC viewers at once.
+  Creality Print, Mainsail tabs and other clients all count.
 - **Saving Mainsail settings** goes through the printer's database API. Reading
   from it works; saving is untested.
 - **Mainsail served over HTTPS** (e.g. `my.mainsail.xyz`) will try `wss://`, which
@@ -181,7 +207,7 @@ point at the shim.
 
 | File | Purpose |
 |---|---|
-| `shim.py` | The proxy |
+| `shim.py` | The proxy and camera player |
 | `Dockerfile` | Container image (`python:3.12-slim` + `aiohttp`) |
 | `docker-compose.yml` | Stand-alone compose example |
 | `README.md` | This document |
